@@ -75,8 +75,13 @@ class LBFactoryMulti_TP extends LBFactoryMulti {
 	 */
 	private function populateSectionForDb( string $database ): void {
 		// Use a simple static cache to avoid hitting the DB for the same wiki multiple times per request.
-		if ( isset( self::$lookupCache[$database] ) ) {
-			$this->injectSection( $database, self::$lookupCache[$database] );
+		// A false entry records that ConfigCentre has already told us it knows nothing about this
+		// database, so there is nothing to inject and MediaWiki's default cluster applies.
+		if ( array_key_exists( $database, self::$lookupCache ) ) {
+			if ( self::$lookupCache[$database] !== false ) {
+				$this->injectSection( $database, self::$lookupCache[$database] );
+			}
+
 			return;
 		}
 
@@ -88,10 +93,12 @@ class LBFactoryMulti_TP extends LBFactoryMulti {
 				$cluster = $wiki->getCluster();
 				self::$lookupCache[$database] = $cluster;
 				$this->injectSection( $database, $cluster );
+			} else {
+				// We didn't find it, so we will use the default MediaWiki behaviour of using the
+				// "DEFAULT" cluster. Remember the miss so that further calls for this database in
+				// this process do not repeat the lookup.
+				self::$lookupCache[$database] = false;
 			}
-
-			// do nothing if we didn't find it; we will use the default MediaWiki behaviour of using the "DEFAULT"
-			// cluster
 		} catch ( Exception $e ) {
 			// warn but don't throw the error, return back to MediaWiki's LoadBalancing behaviour and allow the default
 			// to be used
