@@ -40,7 +40,14 @@ class SpecialRenameUser extends SpecialPage {
 		private readonly UserNameUtils $userNameUtils,
 		private readonly RenameUserService $renameUserService,
 	) {
-		parent::__construct( 'Renameuser', 'renameuser' );
+		parent::__construct( 'Renameuser' );
+	}
+
+	/**
+	 * @return string
+	 */
+	public function getRestriction(): string {
+		return 'renameuser';
 	}
 
 	public function doesWrites() {
