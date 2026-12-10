@@ -5,7 +5,6 @@
 namespace Telepedia\Extensions\TelepediaCore\Artemis;
 
 use Exception;
-use Liuggio\StatsdClient\Factory\StatsdDataFactoryInterface;
 use MediaWiki\Config\Config;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Http\Telemetry;
@@ -13,15 +12,14 @@ use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MWExceptionHandler;
 use Psr\Log\LoggerInterface;
+use Wikimedia\Stats\StatsFactory;
 
 class JobExecutor {
 
 	/** @var LoggerInterface instance for all JobExecutor instances */
 	private static $logger;
 
-	/** @var StatsdDataFactoryInterface instance
-	 * for all JobExecutor instances
-	 */
+	/** @var StatsFactory instance for all JobExecutor instances */
 	private static $stats;
 
 	/**
@@ -145,10 +143,9 @@ class JobExecutor {
 
 		// Report pure job execution timing
 		$jobDuration = microtime( true ) - $startTime;
-		self::stats()->timing(
-			"jobexecutor.{$job->getType()}.exec",
-			$jobDuration
-		);
+		self::stats()->getTiming( 'jobexecutor_exec_seconds' )
+			->setLabel( 'job_type', $job->getType() )
+			->observeSeconds( $jobDuration );
 		$this->logger()->info( 'Finished job execution',
 			[
 				'job' => $job->toString(),
@@ -239,12 +236,13 @@ class JobExecutor {
 
 	/**
 	 * Returns a singleton stats reporter instance for all JobExecutor instances.
-	 * Use like self::stats()->increment( $key )
-	 * @return StatsdDataFactoryInterface
+	 * Use like self::stats()->getCounter( $name )->increment()
+	 * @return StatsFactory
 	 */
 	private static function stats() {
 		if ( !self::$stats ) {
-			self::$stats = MediaWikiServices::getInstance()->getStatsdDataFactory();
+			self::$stats = MediaWikiServices::getInstance()->getStatsFactory()
+				->withComponent( 'TelepediaCore' );
 		}
 		return self::$stats;
 	}
